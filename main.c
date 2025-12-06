@@ -65,100 +65,173 @@ char getch_custom()
 #include "snake.h"
 #include "board.h"
 
-int dx = 1, dy = 0;
+typedef struct
+{
+    Snake *snake;
+    Board *board;
+    Coordinate fruit;
+    int score;
+    int running;
+    int speed;
+    int nivel;
+    int isDificult;
+    int dx;
+    int dy;
+} GameState;
 
-void movimentacao()
+void movimentacao(GameState *state)
 {
     if (kbhit())
     {
         char key = getch_custom();
-        if (key == 'w' && dy == 0)
+
+        if (key == 27)
         {
-            dx = 0;
-            dy = -1;
+            getch_custom();
+            key = getch_custom();
+
+            if (key == 65 && state->dy == 0)
+            {
+                state->dx = 0;
+                state->dy = -1;
+            }
+            else if (key == 66 && state->dy == 0)
+            {
+                state->dx = 0;
+                state->dy = 1;
+            }
+            else if (key == 68 && state->dx == 0)
+            {
+                state->dx = -1;
+                state->dy = 0;
+            }
+            else if (key == 67 && state->dx == 0)
+            {
+                state->dx = 1;
+                state->dy = 0;
+            }
         }
-        else if (key == 's' && dy == 0)
+        else if (key == 'w' && state->dy == 0)
         {
-            dx = 0;
-            dy = 1;
+            state->dx = 0;
+            state->dy = -1;
         }
-        else if (key == 'a' && dx == 0)
+        else if (key == 's' && state->dy == 0)
         {
-            dx = -1;
-            dy = 0;
+            state->dx = 0;
+            state->dy = 1;
         }
-        else if (key == 'd' && dx == 0)
+        else if (key == 'a' && state->dx == 0)
         {
-            dx = 1;
-            dy = 0;
+            state->dx = -1;
+            state->dy = 0;
+        }
+        else if (key == 'd' && state->dx == 0)
+        {
+            state->dx = 1;
+            state->dy = 0;
         }
     }
 }
 
-void game(Snake *snake, Board *board, Coordinate *fruit, int *score, int *running, int *speed)
+void game(GameState *state)
 {
     CLEAR_SCREEN;
 
-    renderizar(board, snake, *score);
+    renderizar(state->board, state->snake, state->score);
 
-    movimentacao();
+    movimentacao(state);
 
-    Coordinate currentHead = getCebeca(snake);
+    Coordinate currentHead = getCebeca(state->snake);
     Coordinate newHead;
 
-    newHead.x = (currentHead.x + dx + WIDTH) % WIDTH;
-    newHead.y = (currentHead.y + dy + HEIGHT) % HEIGHT;
+    newHead.x = (currentHead.x + state->dx + WIDTH) % WIDTH;
+    newHead.y = (currentHead.y + state->dy + HEIGHT) % HEIGHT;
 
     Coordinate tail = {-1, -1};
-    if (newHead.x != fruit->x || newHead.y != fruit->y)
+    if (newHead.x != state->fruit.x || newHead.y != state->fruit.y)
     {
-        tail = removeFim(snake);
-        remover(board, tail);
+        tail = removeFim(state->snake);
+        remover(state->board, tail);
     }
 
-    int entityAtNewPos = getBoard(board, newHead);
+    int entityAtNewPos = getBoard(state->board, newHead);
 
     if (entityAtNewPos == ENTITY_SNAKE)
     {
         printf("\n\n GAME OVER! \n\n");
         SLEEP_MS(2000);
-        *running = FALSE;
+        state->running = FALSE;
         return;
     }
 
-    insereInicio(snake, newHead);
-    put(board, newHead, ENTITY_SNAKE);
+    insereInicio(state->snake, newHead);
+    put(state->board, newHead, ENTITY_SNAKE);
 
-    if (newHead.x == fruit->x && newHead.y == fruit->y)
+    if (newHead.x == state->fruit.x && newHead.y == state->fruit.y)
     {
-        *score += 10;
-        *fruit = spawnFruit(board);
+        state->score += 10;
+        state->fruit = spawnFruit(state->board);
     }
 
-    SLEEP_MS(*speed);
+    SLEEP_MS(state->speed);
+
+    if (state->isDificult)
+    {
+        if (state->score % 50 == 0 && state->score > 0)
+        {
+            if (state->speed > 30)
+                state->speed -= 1;
+        }
+    }
 }
 
 int main()
 {
     srand(time(NULL));
 
-    Snake *snake = criarSnake(WIDTH / 2, HEIGHT / 2);
-    Board *board = criarBoard();
+    GameState state = {
+        .snake = criarSnake(WIDTH / 2, HEIGHT / 2),
+        .board = criarBoard(),
+        .score = 0,
+        .running = TRUE,
+        .speed = 0,
+        .nivel = 0,
+        .isDificult = FALSE,
+        .dx = 1,
+        .dy = 0};
 
-    put(board, getCebeca(snake), ENTITY_SNAKE);
+    put(state.board, getCebeca(state.snake), ENTITY_SNAKE);
+    state.fruit = spawnFruit(state.board);
 
-    Coordinate fruit = spawnFruit(board);
+    printf("Jogar em qual nivel: \n0-facil\n1-normal\n2-dificil\n");
+    scanf("%d", &state.nivel);
 
-    int score = 0;
-    int running = TRUE;
-    int speed = 250;
-
-    while (running)
+    switch (state.nivel)
     {
-        game(snake, board, &fruit, &score, &running, &speed);
+    case 0:
+        state.speed = 230;
+        break;
+    case 1:
+        state.speed = 150;
+        state.isDificult = TRUE;
+        break;
+    case 2:
+        state.speed = 100;
+        state.isDificult = TRUE;
+        break;
+    default:
+        state.speed = 50;
+        state.isDificult = TRUE;
+        break;
     }
 
-    liberarSnake(snake);
-    liberarBoard(board);
+    while (state.running)
+    {
+        game(&state);
+    }
+
+    liberarSnake(state.snake);
+    liberarBoard(state.board);
     return 0;
 }
