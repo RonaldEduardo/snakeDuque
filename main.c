@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <time.h>
 
 // --- INICIO DO BLOCO CROSS-PLATFORM ---
 #ifdef _WIN32
@@ -74,6 +76,32 @@ typedef struct
     int tail;
     int size;
 } SnakeDeque;
+int isSnakeAt(SnakeDeque *s, Coordinate c)
+{
+    int current = s->tail;
+    for (int i = 0; i < s->size; i++)
+    {
+        if (s->body[current].x == c.x && s->body[current].y == c.y)
+        {
+            return 1;
+        }
+        current = (current + 1) % MAX_SIZE;
+    }
+    return 0;
+}
+
+Coordinate spawnFruit(SnakeDeque *s)
+{
+    Coordinate fruit;
+
+    do
+    {
+        fruit.x = rand() % WIDTH;
+        fruit.y = rand() % HEIGHT;
+    } while (isSnakeAt(s, fruit));
+
+    return fruit;
+}
 
 void initDeque(SnakeDeque *s)
 {
@@ -120,16 +148,22 @@ Coordinate popBack(SnakeDeque *s)
     return removedValue;
 }
 
-void renderBoard(SnakeDeque *s)
+void renderBoard(SnakeDeque *s, Coordinate fruit)
 {
     char board[HEIGHT][WIDTH];
-
+    // clean
     for (int y = 0; y < HEIGHT; y++)
     {
         for (int x = 0; x < WIDTH; x++)
         {
             board[y][x] = '.';
         }
+    }
+
+    // fruit
+    if (fruit.x >= 0 && fruit.x < WIDTH && fruit.y >= 0 && fruit.y < HEIGHT)
+    {
+        board[fruit.y][fruit.x] = '*';
     }
 
     // pintar snake
@@ -166,6 +200,7 @@ void renderBoard(SnakeDeque *s)
 
 int main()
 {
+    srand(time(NULL));
     // 1. Inicializacao
     SnakeDeque snake;
     initDeque(&snake);
@@ -178,13 +213,14 @@ int main()
     int dx = 1;
     int dy = 0;
 
+    Coordinate fruit = spawnFruit(&snake);
     // 2. O Loop Infinito (O Coracao do Jogo)
     while (1)
     {
         CLEAR_SCREEN;
 
         // --- B. DESENHAR (RENDER) ---
-        renderBoard(&snake);
+        renderBoard(&snake, fruit);
 
         if (kbhit())
         {
@@ -217,9 +253,23 @@ int main()
         newHead.x = (currentHead.x + dx + WIDTH) % WIDTH;
         newHead.y = (currentHead.y + dy + HEIGHT) % HEIGHT;
 
-        // Mover: Adiciona a nova cabeca e remove o rabo
-        pushFront(&snake, newHead);
-        popBack(&snake);
+        if (isSnakeAt(&snake, newHead))
+        {
+            printf("\n\n GAME OVER! \n\n");
+            SLEEP_MS(2000);
+            break;
+        }
+
+        if (newHead.x == fruit.x && newHead.y == fruit.y)
+        {
+            pushFront(&snake, newHead);
+            fruit = spawnFruit(&snake);
+        }
+        else
+        {
+            pushFront(&snake, newHead);
+            popBack(&snake);
+        }
 
         // --- D. CONTROLE DE TEMPO ---
         SLEEP_MS(200);
