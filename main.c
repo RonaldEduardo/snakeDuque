@@ -1,4 +1,61 @@
 #include <stdio.h>
+#include <unistd.h>
+
+// --- INICIO DO BLOCO CROSS-PLATFORM ---
+#ifdef _WIN32
+// SE ESTIVER NO WINDOWS
+#include <conio.h>   // Para _kbhit() e _getch()
+#include <windows.h> // Para Sleep()
+
+// Mapeamos as funcoes do Windows para nomes padroes
+#define SLEEP_MS(x) Sleep(x)
+#define CLEAR_SCREEN system("cls")
+
+// No Windows, kbhit ja existe como _kbhit, so precisamos renomear
+int kbhit() { return _kbhit(); }
+char getch_custom() { return _getch(); }
+
+#else
+// SE ESTIVER NO LINUX / MACOS
+#include <termios.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+#define SLEEP_MS(x) usleep((x) * 1000) // usleep usa microssegundos
+#define CLEAR_SCREEN printf("\033[H\033[J")
+
+// Implementacao manual do kbhit para Linux
+int kbhit(void)
+{
+    struct termios oldt, newt;
+    int ch;
+    int oldf;
+
+    tcgetattr(STDIN_FILENO, &oldt);
+    newt = oldt;
+    newt.c_lflag &= ~(ICANON | ECHO);
+    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+    oldf = fcntl(STDIN_FILENO, F_GETFL, 0);
+    fcntl(STDIN_FILENO, F_SETFL, oldf | O_NONBLOCK);
+
+    ch = getchar();
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    fcntl(STDIN_FILENO, F_SETFL, oldf);
+
+    if (ch != EOF)
+    {
+        ungetc(ch, stdin);
+        return 1;
+    }
+    return 0;
+}
+
+// Wrapper para ler caractere no Linux
+char getch_custom() { return getchar(); }
+
+#endif
+// --- FIM DO BLOCO CROSS-PLATFORM ---
 
 #define MAX_SIZE 100
 #define WIDTH 20
@@ -29,7 +86,7 @@ int pushFront(SnakeDeque *s, Coordinate c)
 {
     if (s->size == MAX_SIZE)
     {
-        return 1;
+        return 0;
     }
 
     if (s->size == 0)
@@ -43,7 +100,7 @@ int pushFront(SnakeDeque *s, Coordinate c)
     }
 
     s->size++;
-    return 0;
+    return 1;
 }
 
 Coordinate popBack(SnakeDeque *s)
@@ -58,7 +115,7 @@ Coordinate popBack(SnakeDeque *s)
     removedValue = s->body[s->tail];
     s->tail = (s->tail + 1) % MAX_SIZE;
 
-    s->size;
+    s->size--;
 
     return removedValue;
 }
@@ -83,7 +140,7 @@ void renderBoard(SnakeDeque *s)
         // valida se a coordenada esta nos limite
         if (c.x >= 0 && c.x < WIDTH && c.y >= 0 && c.y < HEIGHT)
         {
-            board[c.y][c.x] = '#'; // corinho
+            board[c.y][c.x] = 'O'; // corinho
         }
         // avança o cursor
         current = (current + 1) % MAX_SIZE;
@@ -96,7 +153,7 @@ void renderBoard(SnakeDeque *s)
         board[headCoord.y][headCoord.x] = '@';
     }
 
-    printf("\n\n--- JOGO SNAKE ---\n");
+    printf("\n\n------------- JOGO SNAKE -------------\n");
     for (int y = 0; y < HEIGHT; y++)
     {
         for (int x = 0; x < WIDTH; x++)
@@ -109,27 +166,64 @@ void renderBoard(SnakeDeque *s)
 
 int main()
 {
+    // 1. Inicializacao
     SnakeDeque snake;
-    initDeque(&snake); // endereço da memoria
+    initDeque(&snake);
 
-    pushFront(&snake, (Coordinate){10, 5});
-    pushFront(&snake, (Coordinate){11, 5});
-    pushFront(&snake, (Coordinate){12, 5});
+    // Comecamos no centro
+    pushFront(&snake, (Coordinate){WIDTH / 2, HEIGHT / 2});
 
-    // Desenha o estado inicial
-    renderBoard(&snake);
+    // Definimos uma direcao inicial (ex: andando para a direita)
+    // dx=1, dy=0 significa: x aumenta 1 (direita), y nao muda.
+    int dx = 1;
+    int dy = 0;
 
-    // Simula um movimento: anda para a direita (13, 5) e perde o rabo
-    printf("\nMovendo a cobra...\n");
-    pushFront(&snake, (Coordinate){13, 5});
-    popBack(&snake);
-    renderBoard(&snake);
-    pushFront(&snake, (Coordinate){14, 5});
-    popBack(&snake);
-    renderBoard(&snake);
-    pushFront(&snake, (Coordinate){15, 5});
-    popBack(&snake);
-    renderBoard(&snake);
+    // 2. O Loop Infinito (O Coracao do Jogo)
+    while (1)
+    {
+        CLEAR_SCREEN;
+
+        // --- B. DESENHAR (RENDER) ---
+        renderBoard(&snake);
+
+        if (kbhit())
+        {
+            char key = getch_custom();
+            if (key == 'w' && dy == 0)
+            {
+                dx = 0;
+                dy = -1;
+            }
+            else if (key == 's' && dy == 0)
+            {
+                dx = 0;
+                dy = 1;
+            }
+            else if (key == 'a' && dx == 0)
+            {
+                dx = -1;
+                dy = 0;
+            }
+            else if (key == 'd' && dx == 0)
+            {
+                dx = 1;
+                dy = 0;
+            }
+        }
+
+        // --- C. ATUALIZAR ESTADO (UPDATE) ---
+        Coordinate currentHead = snake.body[snake.head];
+        Coordinate newHead;
+        newHead.x = (currentHead.x + dx + WIDTH) % WIDTH;
+        newHead.y = (currentHead.y + dy + HEIGHT) % HEIGHT;
+
+        // Mover: Adiciona a nova cabeca e remove o rabo
+        pushFront(&snake, newHead);
+        popBack(&snake);
+
+        // --- D. CONTROLE DE TEMPO ---
+        SLEEP_MS(200);
+    }
 
     return 0;
 }
