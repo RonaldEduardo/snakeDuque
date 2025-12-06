@@ -1,6 +1,8 @@
 #include <stdio.h>
 
 #define MAX_SIZE 100
+#define WIDTH 20
+#define HEIGHT 10
 
 typedef struct
 {
@@ -61,26 +63,73 @@ Coordinate popBack(SnakeDeque *s)
     return removedValue;
 }
 
+void renderBoard(SnakeDeque *s)
+{
+    char board[HEIGHT][WIDTH];
+
+    for (int y = 0; y < HEIGHT; y++)
+    {
+        for (int x = 0; x < WIDTH; x++)
+        {
+            board[y][x] = '.';
+        }
+    }
+
+    // pintar snake
+    int current = s->tail;
+    for (int i = 0; i < s->size; i++)
+    {
+        Coordinate c = s->body[current];
+        // valida se a coordenada esta nos limite
+        if (c.x >= 0 && c.x < WIDTH && c.y >= 0 && c.y < HEIGHT)
+        {
+            board[c.y][c.x] = '#'; // corinho
+        }
+        // avança o cursor
+        current = (current + 1) % MAX_SIZE;
+    }
+
+    // cabeça
+    Coordinate headCoord = s->body[s->head];
+    if (headCoord.x >= 0 && headCoord.x < WIDTH && headCoord.y >= 0 && headCoord.y < HEIGHT)
+    {
+        board[headCoord.y][headCoord.x] = '@';
+    }
+
+    printf("\n\n--- JOGO SNAKE ---\n");
+    for (int y = 0; y < HEIGHT; y++)
+    {
+        for (int x = 0; x < WIDTH; x++)
+        {
+            printf("%c ", board[y][x]); // Espaco extra para ficar quadrado
+        }
+        printf("\n");
+    }
+}
+
 int main()
 {
     SnakeDeque snake;
     initDeque(&snake); // endereço da memoria
 
-    // Teste 1: Adicionar 3 peças
-    printf("Adicionando: (1,1), (1,2), (1,3)\n");
-    pushFront(&snake, (Coordinate){1, 1});
-    pushFront(&snake, (Coordinate){1, 2});
-    pushFront(&snake, (Coordinate){1, 3});
+    pushFront(&snake, (Coordinate){10, 5});
+    pushFront(&snake, (Coordinate){11, 5});
+    pushFront(&snake, (Coordinate){12, 5});
 
-    printf("Tamanho atual: %d\n", snake.size);
-    printf("Cabeca no indice: %d | Rabo no indice: %d\n", snake.head, snake.tail);
+    // Desenha o estado inicial
+    renderBoard(&snake);
 
-    // Teste 2: O Movimento (Remove o rabo)
-    Coordinate removed = popBack(&snake);
-    printf("\nRemovido rabo: (%d, %d)\n", removed.x, removed.y);
-
-    printf("Tamanho atual: %d\n", snake.size);
-    printf("Cabeca no indice: %d | Rabo no indice: %d\n", snake.head, snake.tail);
+    // Simula um movimento: anda para a direita (13, 5) e perde o rabo
+    printf("\nMovendo a cobra...\n");
+    pushFront(&snake, (Coordinate){13, 5});
+    popBack(&snake);
+    renderBoard(&snake);
+    pushFront(&snake, (Coordinate){14, 5});
+    popBack(&snake);
+    renderBoard(&snake);
+    pushFront(&snake, (Coordinate){15, 5});
+    popBack(&snake);
+    renderBoard(&snake);
 
     return 0;
 }
