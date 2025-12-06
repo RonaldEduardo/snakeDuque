@@ -2,64 +2,74 @@
 #include <stdlib.h>
 #include "snake.h"
 
-struct snake
+#define MAX_SIZE 100
+
+struct Snake
 {
-    Corpo membros[MAXTAM];
-    int inicio;
-    int final;
-    int qtd;
+    Coordinate corpo[MAX_SIZE];
+    int cabeca;
+    int rabo;
+    int tam;
 };
 
-Snake *cria()
+Snake *criarSnake(int x, int y)
 {
-    Snake *s = malloc(sizeof(Snake));
+    Snake *s = (Snake *)malloc(sizeof(Snake));
 
     if (s != NULL)
     {
-        s->inicio = 0;
-        s->final = 0;
-        s->qtd = 0;
+        s->cabeca = 0;
+        s->rabo = 0;
+        s->tam = 0;
+        // Inicializa a primeira peca
+        s->corpo[0].x = x;
+        s->corpo[0].y = y;
+        s->tam++;
     }
-
     return s;
-};
-
-void libera(Snake *s)
+}
+void liberarSnake(Snake *s)
 {
-    free(s);
+    if (s != NULL)
+        free(s);
 }
 
-int tamanho(Snake *s)
+int insereInicio(Snake *s, Coordinate c)
 {
-    return s->qtd;
+    if (s->tam == MAX_SIZE)
+        return FALSE;
+
+    s->cabeca = (s->cabeca + 1) % MAX_SIZE;
+    s->corpo[s->cabeca] = c;
+    s->tam++;
+
+    return TRUE;
 }
 
-int cheio(Snake *s)
+Coordinate removeFim(Snake *s)
 {
-    return s->qtd == MAXTAM;
+    Coordinate removed = {-1, -1};
+    if (s->tam == 0)
+        return removed;
+
+    removed = s->corpo[s->rabo];
+    s->rabo = (s->rabo + 1) % MAX_SIZE;
+    s->tam--;
+
+    return removed;
 }
 
-int vazio(Snake *s)
+Coordinate getCebeca(Snake *s)
 {
-    return s->qtd == 0;
+    return s->corpo[s->cabeca];
 }
 
-int insereInicio(Snake *s, int chave)
+Coordinate getRabo(Snake *s)
 {
-    if (cheio(s))
-        return 0;
-    s->inicio--;
-    if (s->inicio)
-    {
-        s->inicio = MAXTAM - 1;
-    }
+    return s->corpo[s->rabo];
+}
 
-    s->membros[s->inicio].chave = chave;
-    s->qtd++;
-    return 1;
-    int insereFim(Snake * s, int chave);
-
-    int removeInicio(Snake * s, int *chave);
-    int removeFim(Snake * s, int *chave);
-
-    void imprime(Snake * s);
+int getSize(Snake *s)
+{
+    return s->tam;
+}

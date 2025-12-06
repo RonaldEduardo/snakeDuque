@@ -1,32 +1,21 @@
 #include <stdio.h>
-#include <unistd.h>
 #include <stdlib.h>
 #include <time.h>
-
-// --- INICIO DO BLOCO CROSS-PLATFORM ---
-#ifdef _WIN32
-// SE ESTIVER NO WINDOWS
-#include <conio.h>   // Para _kbhit() e _getch()
-#include <windows.h> // Para Sleep()
-
-// Mapeamos as funcoes do Windows para nomes padroes
-#define SLEEP_MS(x) Sleep(x)
-#define CLEAR_SCREEN system("cls")
-
-// No Windows, kbhit ja existe como _kbhit, so precisamos renomear
-int kbhit() { return _kbhit(); }
-char getch_custom() { return _getch(); }
-
-#else
-// SE ESTIVER NO LINUX / MACOS
-#include <termios.h>
-#include <fcntl.h>
 #include <unistd.h>
 
-#define SLEEP_MS(x) usleep((x) * 1000) // usleep usa microssegundos
+#ifdef _WIN32
+#include <conio.h>
+#include <windows.h>
+#define SLEEP_MS(x) Sleep(x)
+#define CLEAR_SCREEN system("cls")
+int kbhit() { return _kbhit(); }
+char getch_custom() { return _getch(); }
+#else
+#include <termios.h>
+#include <fcntl.h>
+#define SLEEP_MS(x) usleep((x) * 1000)
 #define CLEAR_SCREEN printf("\033[H\033[J")
 
-// Implementacao manual do kbhit para Linux
 int kbhit(void)
 {
     struct termios oldt, newt;
@@ -50,232 +39,126 @@ int kbhit(void)
         ungetc(ch, stdin);
         return 1;
     }
+
     return 0;
 }
 
-// Wrapper para ler caractere no Linux
-char getch_custom() { return getchar(); }
+char getch_custom()
+{
+    struct termios oldt, newt;
+    char ch;
 
+    tcgetattr(STDIN_FILENO, &oldt);
+    newt = oldt;
+    newt.c_lflag &= ~(ICANON | ECHO);
+    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+
+    ch = getchar();
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+
+    return ch;
+}
 #endif
-// --- FIM DO BLOCO CROSS-PLATFORM ---
 
-#define MAX_SIZE 100
-#define WIDTH 20
-#define HEIGHT 10
+#include "types.h"
+#include "snake.h"
+#include "board.h"
 
-typedef struct
-{
-    int x;
-    int y;
-} Coordinate;
+int dx = 1, dy = 0;
 
-typedef struct
+void movimentacao()
 {
-    Coordinate body[MAX_SIZE];
-    int head;
-    int tail;
-    int size;
-} SnakeDeque;
-int isSnakeAt(SnakeDeque *s, Coordinate c)
-{
-    int current = s->tail;
-    for (int i = 0; i < s->size; i++)
+    if (kbhit())
     {
-        if (s->body[current].x == c.x && s->body[current].y == c.y)
+        char key = getch_custom();
+        if (key == 'w' && dy == 0)
         {
-            return 1;
+            dx = 0;
+            dy = -1;
         }
-        current = (current + 1) % MAX_SIZE;
-    }
-    return 0;
-}
-
-Coordinate spawnFruit(SnakeDeque *s)
-{
-    Coordinate fruit;
-
-    do
-    {
-        fruit.x = rand() % WIDTH;
-        fruit.y = rand() % HEIGHT;
-    } while (isSnakeAt(s, fruit));
-
-    return fruit;
-}
-
-void initDeque(SnakeDeque *s)
-{
-    s->head = 0;
-    s->tail = 0;
-    s->size = 0;
-}
-
-int pushFront(SnakeDeque *s, Coordinate c)
-{
-    if (s->size == MAX_SIZE)
-    {
-        return 0;
-    }
-
-    if (s->size == 0)
-    {
-        s->body[s->head] = c;
-    }
-    else
-    {
-        s->head = (s->head + 1) % MAX_SIZE;
-        s->body[s->head] = c;
-    }
-
-    s->size++;
-    return 1;
-}
-
-Coordinate popBack(SnakeDeque *s)
-{
-    Coordinate removedValue = {-1, -1};
-
-    if (s->size == 0)
-    {
-        return removedValue;
-    }
-
-    removedValue = s->body[s->tail];
-    s->tail = (s->tail + 1) % MAX_SIZE;
-
-    s->size--;
-
-    return removedValue;
-}
-
-void renderBoard(SnakeDeque *s, Coordinate fruit, int score)
-{
-    char board[HEIGHT][WIDTH];
-    // clean
-    for (int y = 0; y < HEIGHT; y++)
-    {
-        for (int x = 0; x < WIDTH; x++)
+        else if (key == 's' && dy == 0)
         {
-            board[y][x] = '.';
+            dx = 0;
+            dy = 1;
+        }
+        else if (key == 'a' && dx == 0)
+        {
+            dx = -1;
+            dy = 0;
+        }
+        else if (key == 'd' && dx == 0)
+        {
+            dx = 1;
+            dy = 0;
         }
     }
+}
 
-    // fruit
-    if (fruit.x >= 0 && fruit.x < WIDTH && fruit.y >= 0 && fruit.y < HEIGHT)
+void game(Snake *snake, Board *board, Coordinate *fruit, int *score, int *running, int *speed)
+{
+    CLEAR_SCREEN;
+
+    renderizar(board, snake, *score);
+
+    movimentacao();
+
+    Coordinate currentHead = getCebeca(snake);
+    Coordinate newHead;
+
+    newHead.x = (currentHead.x + dx + WIDTH) % WIDTH;
+    newHead.y = (currentHead.y + dy + HEIGHT) % HEIGHT;
+
+    Coordinate tail = {-1, -1};
+    if (newHead.x != fruit->x || newHead.y != fruit->y)
     {
-        board[fruit.y][fruit.x] = '*';
+        tail = removeFim(snake);
+        remover(board, tail);
     }
 
-    // pintar snake
-    int current = s->tail;
-    for (int i = 0; i < s->size; i++)
+    int entityAtNewPos = getBoard(board, newHead);
+
+    if (entityAtNewPos == ENTITY_SNAKE)
     {
-        Coordinate c = s->body[current];
-        // valida se a coordenada esta nos limite
-        if (c.x >= 0 && c.x < WIDTH && c.y >= 0 && c.y < HEIGHT)
-        {
-            board[c.y][c.x] = 'O'; // corinho
-        }
-        // avança o cursor
-        current = (current + 1) % MAX_SIZE;
+        printf("\n\n GAME OVER! \n\n");
+        SLEEP_MS(2000);
+        *running = FALSE;
+        return;
     }
 
-    // cabeça
-    Coordinate headCoord = s->body[s->head];
-    if (headCoord.x >= 0 && headCoord.x < WIDTH && headCoord.y >= 0 && headCoord.y < HEIGHT)
+    insereInicio(snake, newHead);
+    put(board, newHead, ENTITY_SNAKE);
+
+    if (newHead.x == fruit->x && newHead.y == fruit->y)
     {
-        board[headCoord.y][headCoord.x] = '@';
+        *score += 10;
+        *fruit = spawnFruit(board);
     }
 
-    printf("\n\n-SCORE------- JOGO SNAKE -------%d-\n", score);
-    for (int y = 0; y < HEIGHT; y++)
-    {
-        for (int x = 0; x < WIDTH; x++)
-        {
-            printf("%c ", board[y][x]); // Espaco extra para ficar quadrado
-        }
-        printf("\n");
-    }
+    SLEEP_MS(*speed);
 }
 
 int main()
 {
     srand(time(NULL));
-    // 1. Inicializacao
-    SnakeDeque snake;
-    initDeque(&snake);
 
-    // Comecamos no centro
-    pushFront(&snake, (Coordinate){WIDTH / 2, HEIGHT / 2});
+    Snake *snake = criarSnake(WIDTH / 2, HEIGHT / 2);
+    Board *board = criarBoard();
 
-    // Definimos uma direcao inicial (ex: andando para a direita)
-    // dx=1, dy=0 significa: x aumenta 1 (direita), y nao muda.
-    int dx = 1;
-    int dy = 0;
+    put(board, getCebeca(snake), ENTITY_SNAKE);
 
-    Coordinate fruit = spawnFruit(&snake);
+    Coordinate fruit = spawnFruit(board);
+
     int score = 0;
-    // 2. O Loop Infinito (O Coracao do Jogo)
-    while (1)
+    int running = TRUE;
+    int speed = 250;
+
+    while (running)
     {
-        CLEAR_SCREEN;
-
-        // --- B. DESENHAR (RENDER) ---
-        renderBoard(&snake, fruit, score);
-
-        if (kbhit())
-        {
-            char key = getch_custom();
-            if (key == 'w' && dy == 0)
-            {
-                dx = 0;
-                dy = -1;
-            }
-            else if (key == 's' && dy == 0)
-            {
-                dx = 0;
-                dy = 1;
-            }
-            else if (key == 'a' && dx == 0)
-            {
-                dx = -1;
-                dy = 0;
-            }
-            else if (key == 'd' && dx == 0)
-            {
-                dx = 1;
-                dy = 0;
-            }
-        }
-
-        // --- C. ATUALIZAR ESTADO (UPDATE) ---
-        Coordinate currentHead = snake.body[snake.head];
-        Coordinate newHead;
-        newHead.x = (currentHead.x + dx + WIDTH) % WIDTH;
-        newHead.y = (currentHead.y + dy + HEIGHT) % HEIGHT;
-
-        if (isSnakeAt(&snake, newHead))
-        {
-            printf("\n\n GAME OVER! \n\n");
-            SLEEP_MS(2000);
-            break;
-        }
-
-        if (newHead.x == fruit.x && newHead.y == fruit.y)
-        {
-            pushFront(&snake, newHead);
-            score += 10;
-            fruit = spawnFruit(&snake);
-        }
-        else
-        {
-            pushFront(&snake, newHead);
-            popBack(&snake);
-        }
-
-        // --- D. CONTROLE DE TEMPO ---
-        SLEEP_MS(200);
+        game(snake, board, &fruit, &score, &running, &speed);
     }
 
+    liberarSnake(snake);
+    liberarBoard(board);
     return 0;
 }
