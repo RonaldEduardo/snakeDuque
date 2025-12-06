@@ -148,7 +148,7 @@ Coordinate popBack(SnakeDeque *s)
     return removedValue;
 }
 
-void renderBoard(SnakeDeque *s, Coordinate fruit)
+void renderBoard(SnakeDeque *s, Coordinate fruit, int score)
 {
     char board[HEIGHT][WIDTH];
     // clean
@@ -187,7 +187,7 @@ void renderBoard(SnakeDeque *s, Coordinate fruit)
         board[headCoord.y][headCoord.x] = '@';
     }
 
-    printf("\n\n------------- JOGO SNAKE -------------\n");
+    printf("\n\n-SCORE------- JOGO SNAKE -------%d-\n", score);
     for (int y = 0; y < HEIGHT; y++)
     {
         for (int x = 0; x < WIDTH; x++)
@@ -214,13 +214,14 @@ int main()
     int dy = 0;
 
     Coordinate fruit = spawnFruit(&snake);
+    int score = 0;
     // 2. O Loop Infinito (O Coracao do Jogo)
     while (1)
     {
         CLEAR_SCREEN;
 
         // --- B. DESENHAR (RENDER) ---
-        renderBoard(&snake, fruit);
+        renderBoard(&snake, fruit, score);
 
         if (kbhit())
         {
@@ -263,6 +264,7 @@ int main()
         if (newHead.x == fruit.x && newHead.y == fruit.y)
         {
             pushFront(&snake, newHead);
+            score += 10;
             fruit = spawnFruit(&snake);
         }
         else
