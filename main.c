@@ -186,6 +186,31 @@ void game(GameState *state)
     }
 }
 
+void menu(GameState *state)
+{
+    printf("Jogar em qual nivel: \n0-facil\n1-normal\n2-dificil\n");
+    scanf("%d", &state->nivel);
+
+    switch (state->nivel)
+    {
+    case 0:
+        state->speed = 230;
+        break;
+    case 1:
+        state->speed = 150;
+        state->isDificult = TRUE;
+        break;
+    case 2:
+        state->speed = 100;
+        state->isDificult = TRUE;
+        break;
+    default:
+        state->speed = 50;
+        state->isDificult = TRUE;
+        break;
+    }
+}
+
 int main()
 {
     srand(time(NULL));
@@ -204,27 +229,7 @@ int main()
     put(state.board, getCebeca(state.snake), ENTITY_SNAKE);
     state.fruit = spawnFruit(state.board);
 
-    printf("Jogar em qual nivel: \n0-facil\n1-normal\n2-dificil\n");
-    scanf("%d", &state.nivel);
-
-    switch (state.nivel)
-    {
-    case 0:
-        state.speed = 230;
-        break;
-    case 1:
-        state.speed = 150;
-        state.isDificult = TRUE;
-        break;
-    case 2:
-        state.speed = 100;
-        state.isDificult = TRUE;
-        break;
-    default:
-        state.speed = 50;
-        state.isDificult = TRUE;
-        break;
-    }
+    menu(&state);
 
     while (state.running)
     {
